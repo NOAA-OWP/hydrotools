@@ -19,6 +19,7 @@ from pathlib import Path
 from datetime import datetime, UTC
 import click
 from jinja2 import Environment, FileSystemLoader
+from generated_output import write_if_changed
 from schema_extract import get_template_data
 
 from hydrotools.waterdata_client.schema import get_schema
@@ -121,12 +122,12 @@ def write_request_models_module(
             package_version=__version__,
             script_name=Path(__file__).name
             )
-        with click.open_file(module_path, "w", encoding="utf-8") as fo:
-            fo.write(content)
+        write_if_changed(module_path, content)
 
     # Init file
     module_path = output / "__init__.py"
-    module_path.touch()
+    if not module_path.exists():
+        module_path.touch()
 
 if __name__ == "__main__":
     # pylint: disable=no-value-for-parameter

@@ -22,6 +22,7 @@ from jinja2 import Environment, FileSystemLoader
 from hydrotools.waterdata_client.schema import get_schema
 from hydrotools.waterdata_client.client_config import SETTINGS
 from hydrotools.waterdata_client._version import __version__
+from generated_output import write_if_changed
 from schema_extract import get_template_data
 
 @click.command()
@@ -99,8 +100,10 @@ def write_constants_module(
         package_version=__version__,
         script_name=Path(__file__).name
         )
-    with click.open_file(output, "w", encoding="utf-8") as fo:
-        fo.write(content)
+    if output == Path("-"):
+        click.echo(content, nl=False)
+    else:
+        write_if_changed(output, content)
 
 if __name__ == "__main__":
     # pylint: disable=no-value-for-parameter
