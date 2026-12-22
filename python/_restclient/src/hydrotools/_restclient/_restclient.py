@@ -88,7 +88,7 @@ class RestClient:
         n_retries: int = 3,
         loop: asyncio.AbstractEventLoop = None,
     ):
-        self._loop = loop or asyncio.get_event_loop()
+        self._loop = loop or _get_or_create_event_loop()
         self._base_url = Url(base_url) if base_url is not None else None
         self._headers = headers
         self._retires = n_retries
@@ -300,6 +300,15 @@ class RestClient:
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         self.close()
+
+
+def _get_or_create_event_loop() -> asyncio.AbstractEventLoop:
+    try:
+        return asyncio.get_event_loop()
+    except RuntimeError:
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        return loop
 
 
 def cached_response_to_client_response(
