@@ -2,6 +2,7 @@ from aiohttp.client_reqrep import ClientResponse
 from aiohttp_client_cache.response import CachedResponse
 from aiohttp_client_cache import SQLiteBackend
 import aiohttp
+import inspect
 import forge
 from functools import reduce
 
@@ -88,7 +89,7 @@ class RestClient:
         n_retries: int = 3,
         loop: asyncio.AbstractEventLoop = None,
     ):
-        self._loop = loop or asyncio.get_event_loop()
+        self._loop = loop or _get_or_create_event_loop()
         self._base_url = Url(base_url) if base_url is not None else None
         self._headers = headers
         self._retires = n_retries
@@ -302,10 +303,22 @@ class RestClient:
         self.close()
 
 
+def _get_or_create_event_loop() -> asyncio.AbstractEventLoop:
+    try:
+        return asyncio.get_event_loop()
+    except RuntimeError:
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        return loop
+
+
 def cached_response_to_client_response(
     cached_response: CachedResponse, *, loop: asyncio.AbstractEventLoop
 ):
     """Translation from aiohttp_client_cache.CachedResponse to aiohttp.ClientResponse"""
+    kwargs = {}
+    if _CLIENT_RESPONSE_TAKES_STREAM_WRITER:
+        kwargs["stream_writer"] = _NoUploadWriter()
     # Naive 'casting' to ClientResponse. Likely needs work to cover all cases.
     inst = ClientResponse(
         cached_response.method,
@@ -317,6 +330,7 @@ def cached_response_to_client_response(
         session=None,
         request_info=cached_response.request_info,
         loop=loop,
+        **kwargs,
     )
     inst._body = cached_response._body
     inst.version = cached_response.version
@@ -325,3 +339,15 @@ def cached_response_to_client_response(
     inst._headers = cached_response.headers
     inst._raw_headers = cached_response.raw_headers
     return inst
+
+
+class _NoUploadWriter:
+    """Stand-in stream writer for a cached response: no request body was sent."""
+
+    output_size = 0
+
+
+# aiohttp 3.14 added a required keyword-only `stream_writer` to ClientResponse.
+_CLIENT_RESPONSE_TAKES_STREAM_WRITER = (
+    "stream_writer" in inspect.signature(ClientResponse.__init__).parameters
+)
